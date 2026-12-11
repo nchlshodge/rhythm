@@ -2389,14 +2389,72 @@ function closeRemindersModal(){
 // Real, backend-mediated friends (shared with Scripture Scout) once signed
 // in; a purely local nickname list otherwise. Both paths coexist — signing
 // in never deletes your local list, it's just not what's shown up top.
+let deleteAccountOpen=false; // whether the "type DELETE" confirmation is showing
+function openDeleteAccount(){ deleteAccountOpen=true; renderAccountUI(); }
+function cancelDeleteAccount(){ deleteAccountOpen=false; renderAccountUI(); }
+async function deleteMyAccount(){
+  const input=document.getElementById('deleteConfirmInput');
+  if(!input || input.value.trim().toUpperCase()!=='DELETE'){
+    showToast('Type DELETE exactly to confirm.');
+    return;
+  }
+  const btn=document.getElementById('deleteConfirmBtn');
+  if(btn){ btn.disabled=true; btn.textContent='Deleting…'; }
+  try{
+    // Same server function Scripture Scout uses: it verifies the signed-in user
+    // and deletes the account everywhere (Scripture Scout, Groundwork and Rhythm share it).
+    let res=await fetch(`${SUPABASE_URL}/functions/v1/delete-account`, {
+      method:'POST',
+      headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${authToken}`},
+    });
+    if(res.status===401 && await refreshAuthToken()){
+      res=await fetch(`${SUPABASE_URL}/functions/v1/delete-account`, {
+        method:'POST',
+        headers:{'apikey':SUPABASE_KEY,'Authorization':`Bearer ${authToken}`},
+      });
+    }
+    if(!res.ok) throw new Error('Delete failed ('+res.status+')');
+    // Stop reminders on this device; the server already removed the subscription row.
+    try{
+      if(pushSupported()){
+        const reg=await navigator.serviceWorker.ready;
+        const sub=await reg.pushManager.getSubscription();
+        if(sub) await sub.unsubscribe();
+      }
+    }catch(e){ /* best effort */ }
+    authToken=null; refreshToken=null; currentUser=null; currentUsername=null;
+    localStorage.removeItem('rhythm_token'); localStorage.removeItem('rhythm_refresh_token');
+    localStorage.removeItem('rhythm_user'); localStorage.removeItem('rhythm_username');
+    stopTokenRefreshTimer();
+    reminderPrefs={enabled:false,times:[],timezone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+    reminderSubscribed=false;
+    deleteAccountOpen=false;
+    renderAccountUI();
+    showToast('Your account has been deleted.');
+  }catch(e){
+    console.warn('Delete account failed:', e?.message);
+    if(btn){ btn.disabled=false; btn.textContent='Delete forever'; }
+    showToast('Could not delete your account — please try again.');
+  }
+}
 function renderAccountUI(){
   const el=document.getElementById('accountSection');
   if(!el) return;
   if(currentUser){
+    const deleteBlock = deleteAccountOpen
+      ? `<div style="margin-top:0.75rem;padding:0.85rem;border:1px solid var(--border2);border-radius:10px;background:var(--surface2);">
+           <p style="font-size:13px;color:var(--text);margin:0 0 0.5rem;"><strong>Delete your account?</strong> This permanently deletes your account, friends, gifts and reminders from Rhythm, Scripture Scout and Groundwork. It can't be undone. Progress and reflections saved only on this device aren't affected. Type DELETE to confirm.</p>
+           <input id="deleteConfirmInput" type="text" placeholder="Type DELETE" autocomplete="off" autocapitalize="characters" style="width:100%;border:1.5px solid var(--border2);border-radius:10px;padding:10px 12px;font-size:16px;font-family:var(--font);color:var(--text);background:var(--surface);margin-bottom:8px;">
+           <div style="display:flex;gap:8px;">
+             <button class="btn-secondary" style="flex:1;margin:0;" onclick="cancelDeleteAccount()">Cancel</button>
+             <button id="deleteConfirmBtn" class="btn-secondary" style="flex:1;margin:0;color:#b3261e;border-color:#b3261e;" onclick="deleteMyAccount()">Delete forever</button>
+           </div>
+         </div>`
+      : `<div style="text-align:right;margin-top:0.4rem;"><button onclick="openDeleteAccount()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;text-decoration:underline;">Delete account</button></div>`;
     el.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:0.75rem;border-bottom:1px solid var(--border);">
       <span style="font-size:13px;color:var(--text);">Signed in as <strong>${escapeHtml(currentUsername||'you')}</strong></span>
       <button onclick="signOutAccount()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;">Sign out</button>
-    </div>`;
+    </div>${deleteBlock}`;
   } else {
     el.innerHTML=`<button class="btn-primary" onclick="signInWithGoogle()" style="margin-bottom:6px;">Sign in with Google</button>
       <p style="font-size:12px;color:var(--text3);text-align:center;">Sign in to add real friends and deliver gifts automatically — link-sharing still works either way.</p>`;
