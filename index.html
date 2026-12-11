@@ -2346,7 +2346,8 @@ function renderRemindersBody(){
   if(!el) return;
   if(!currentUser){
     el.innerHTML=`<p style="font-size:13px;color:var(--text3);text-align:center;margin:0.5rem 0 1rem;">Sign in to set reminder times.</p>
-      <button class="btn-primary" onclick="signInWithGoogle()">Sign in with Google</button>`;
+      <button class="btn-primary" onclick="signInWithGoogle()">Sign in with Google</button>
+      <p style="font-size:12px;color:var(--text3);text-align:center;margin:0.6rem 0 0;">By signing in you agree to our ${LEGAL_LINKS_HTML}.</p>`;
     return;
   }
   if(!pushSupported()){
@@ -2389,6 +2390,8 @@ function closeRemindersModal(){
 // Real, backend-mediated friends (shared with Scripture Scout) once signed
 // in; a purely local nickname list otherwise. Both paths coexist — signing
 // in never deletes your local list, it's just not what's shown up top.
+// Links to the policy pages (same folder as the app, so they work on GitHub Pages and locally).
+const LEGAL_LINKS_HTML='<a href="terms.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">Terms of Service</a> and <a href="privacy.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">Privacy Policy</a>';
 let deleteAccountOpen=false; // whether the "type DELETE" confirmation is showing
 function openDeleteAccount(){ deleteAccountOpen=true; renderAccountUI(); }
 function cancelDeleteAccount(){ deleteAccountOpen=false; renderAccountUI(); }
@@ -2454,10 +2457,12 @@ function renderAccountUI(){
     el.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:0.75rem;border-bottom:1px solid var(--border);">
       <span style="font-size:13px;color:var(--text);">Signed in as <strong>${escapeHtml(currentUsername||'you')}</strong></span>
       <button onclick="signOutAccount()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;">Sign out</button>
-    </div>${deleteBlock}`;
+    </div>${deleteBlock}
+    <p style="font-size:12px;color:var(--text3);text-align:center;margin:0.6rem 0 0;">${LEGAL_LINKS_HTML}</p>`;
   } else {
     el.innerHTML=`<button class="btn-primary" onclick="signInWithGoogle()" style="margin-bottom:6px;">Sign in with Google</button>
-      <p style="font-size:12px;color:var(--text3);text-align:center;">Sign in to add real friends and deliver gifts automatically — link-sharing still works either way.</p>`;
+      <p style="font-size:12px;color:var(--text3);text-align:center;">Sign in to add real friends and deliver gifts automatically — link-sharing still works either way.</p>
+      <p style="font-size:12px;color:var(--text3);text-align:center;margin:0.4rem 0 0;">By signing in you agree to our ${LEGAL_LINKS_HTML}.</p>`;
   }
   renderFriendAddUI();
 }
